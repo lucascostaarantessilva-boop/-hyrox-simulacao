@@ -91,8 +91,8 @@ const formatStart = new Intl.DateTimeFormat('pt-BR', {
 });
 async function loadData(){
   const [settingsResult, entriesResult] = await Promise.all([
-    sb.from('hyrox_december_settings').select('starts_at,price_cents').single(),
-    sb.from('hyrox_december_entries').select('id,created_at,expires_at,team_name,athlete1,whatsapp1,athlete2,whatsapp2,category,slot,status').order('created_at')
+    sb.from('hyrox_december_test_settings').select('starts_at,price_cents').single(),
+    sb.from('hyrox_december_test_entries').select('id,created_at,expires_at,team_name,athlete1,whatsapp1,athlete2,whatsapp2,category,slot,status').order('created_at')
   ]);
   if (settingsResult.error || entriesResult.error) {
     showMsg('dashMsg','Erro ao carregar os dados do simulado.',false);
@@ -117,7 +117,7 @@ async function loadData(){
 }
 $('settingsForm').onsubmit = async event => {
   event.preventDefault();
-  const { error } = await sb.from('hyrox_december_settings').update({
+  const { error } = await sb.from('hyrox_december_test_settings').update({
     starts_at: new Date($('eventStart').value + ':00-03:00').toISOString(),
     price_cents: Math.round(Number($('eventPrice').value) * 100)
   }).eq('singleton', true);
@@ -137,8 +137,7 @@ function render(){
   ].map(value => '<td>' + esc(value ?? '—') + '</td>').join('') + '</tr>').join('');
 }
 function csvCell(v){const s=String(v??'');return'"'+s.replaceAll('"','""')+'"'}
-function exportCSV(){const header=['Nº','Data','Dupla','Atleta 1','WhatsApp 1','Atleta 2','WhatsApp 2','Categoria','Bateria','Largada','Status'];const rows=registrations.map((r,i)=>[i+1,new Date(r.created_at).toLocaleString('pt-BR'),r.team_name,r.athlete1,r.whatsapp1,r.athlete2,r.whatsapp2,r.category,r.heat??'',r.start_time??'',r.status]);const csv='﻿'+[header,...rows].map(row=>row.map(csvCell).join(';')).join('
-');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='hyrox-inscricoes.csv';a.click();URL.revokeObjectURL(a.href)}
+function exportCSV(){const header=['Nº','Data','Dupla','Atleta 1','WhatsApp 1','Atleta 2','WhatsApp 2','Categoria','Bateria','Largada','Status'];const rows=registrations.map((r,i)=>[i+1,new Date(r.created_at).toLocaleString('pt-BR'),r.team_name,r.athlete1,r.whatsapp1,r.athlete2,r.whatsapp2,r.category,r.heat??'',r.start_time??'',r.status]);const csv='﻿'+[header,...rows].map(row=>row.map(csvCell).join(';')).join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='hyrox-inscricoes.csv';a.click();URL.revokeObjectURL(a.href)}
 
 sb.auth.onAuthStateChange(()=>setTimeout(init,0));init();
 </script>

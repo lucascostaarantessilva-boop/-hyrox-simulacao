@@ -1,3 +1,9 @@
+const testBanner = document.createElement('p');
+testBanner.setAttribute('role', 'status');
+testBanner.textContent = 'AMBIENTE DE TESTE — use apenas conta e cartão de teste do Mercado Pago.';
+testBanner.style.cssText = 'margin:0;padding:12px 16px;background:#ffe291;color:#181818;text-align:center;font-weight:700';
+document.body.prepend(testBanner);
+
 const element = id => document.getElementById(id);
 const form = element('form');
 const submit = element('submit');

@@ -4,7 +4,7 @@ const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 
 async function rpc(op, args = {}) {
   if (!process.env.HYROX_CHECKOUT_KEY) throw new Error('Missing database configuration');
-  const response = await fetch(database + '/rest/v1/rpc/hyrox_december_checkout', {
+  const response = await fetch(database + '/rest/v1/rpc/hyrox_december_test_checkout', {
     method: 'POST',
     headers: { apikey: publishableKey, 'Content-Type': 'application/json' },
     body: JSON.stringify({ op, args, checkout_key: process.env.HYROX_CHECKOUT_KEY }),
@@ -36,7 +36,7 @@ async function mercadoPago(path, body) {
 
 async function reconcile(payment, expectedId) {
   const id = payment.external_reference;
-  if (!uuid.test(id) || (expectedId && expectedId !== id) || payment.currency_id !== 'BRL') {
+  if (!uuid.test(id) || (expectedId && expectedId !== id) || payment.currency_id !== 'BRL' || payment.live_mode !== false) {
     return;
   }
   await rpc('payment', {
@@ -96,11 +96,15 @@ export default async function handler(req, res) {
     if (!process.env.VERCEL_URL) {
       throw new Error('Missing checkout configuration');
     }
+    const seller = await mercadoPago('/users/me');
+    if (!seller.tags?.includes('test_user')) {
+      throw new Error('Mercado Pago preview credential must belong to a test seller');
+    }
     const order = await rpc('create', entry);
     if (!order.id) return res.status(409).json({ error: 'Inscrições indisponíveis no momento.' });
 
     try {
-      const origin = 'https://' + process.env.VERCEL_URL;
+      const origin = 'https://' + (process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL);
       const returnUrl = origin + '/?inscricao=' + order.id + '#inscricao';
       const expiresAt = new Date(Date.now() + 20 * 60_000).toISOString();
       const preference = await mercadoPago('/checkout/preferences', {
@@ -123,7 +127,7 @@ export default async function handler(req, res) {
         expiration_date_to: expiresAt,
         date_of_expiration: expiresAt,
       });
-      const url = preference.sandbox_init_point;
+      const url = preference.init_point;
       if (!url) throw new Error('Missing Mercado Pago checkout URL');
       return res.json({ url });
     } catch (error) {
