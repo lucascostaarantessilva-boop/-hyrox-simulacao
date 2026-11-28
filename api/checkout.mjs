@@ -35,6 +35,16 @@ async function mercadoPago(path, body, { allowMissing = false } = {}) {
   return response.json();
 }
 
+async function requireRealSeller() {
+  const seller = await mercadoPago('/users/me');
+  if (!seller.id || !Array.isArray(seller.tags)) {
+    throw new Error('Mercado Pago did not identify the seller account');
+  }
+  if (seller.tags.includes('test_user')) {
+    throw new Error('Mercado Pago production credential belongs to a test seller');
+  }
+}
+
 async function reconcile(payment, expectedId) {
   const id = payment.external_reference;
   if (!uuid.test(id) || (expectedId && expectedId !== id) || payment.currency_id !== 'BRL' || payment.live_mode !== true) {
@@ -79,6 +89,7 @@ export default async function handler(req, res) {
       const entry = await rpc('status', { id });
       if (!entry) return res.status(404).json({ error: 'Inscrição não encontrada.' });
       if (['Pendente', 'Expirada'].includes(entry.status)) {
+        await requireRealSeller();
         const paymentId = req.query.payment_id;
         if (typeof paymentId === 'string' && /^\d{1,24}$/.test(paymentId)) {
           const payment = await mercadoPago('/v1/payments/' + paymentId, undefined, { allowMissing: true });
@@ -106,7 +117,7 @@ export default async function handler(req, res) {
 
     const entry = parseEntry(req.body);
     if (!entry) return res.status(400).json({ error: 'Confira os nomes, WhatsApps e categoria.' });
-    productionToken();
+    await requireRealSeller();
     const order = await rpc('create', entry);
     if (!order.id) return res.status(409).json({ error: 'Inscrições indisponíveis no momento.' });
 
