@@ -26,9 +26,11 @@ async function loadEvent() {
   document.querySelector('.datebig').textContent = date.day;
   document.querySelector('.datetxt').textContent = 'DE ' + date.month.toUpperCase();
   element('start').textContent = 'Primeira bateria às ' + date.hour + 'h' + date.minute;
-  element('price').textContent = new Intl.NumberFormat('pt-BR', {
+  const price = new Intl.NumberFormat('pt-BR', {
     style: 'currency', currency: 'BRL'
   }).format(event.priceCents / 100);
+  element('price').textContent = price;
+  element('hero-price').textContent = price;
   element('count').textContent = event.confirmed;
   element('spots').textContent = event.available;
   element('bar').style.width = (event.confirmed / 60 * 100) + '%';
