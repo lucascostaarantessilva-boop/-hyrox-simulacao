@@ -35,10 +35,24 @@ async function mercadoPago(path, body, { allowMissing = false } = {}) {
   return response.json();
 }
 
+async function testSeller() {
+  const seller = await mercadoPago('/users/me');
+  if (!seller.id || !seller.tags?.includes('test_user')) {
+    throw new Error('Mercado Pago preview credential must belong to a test seller');
+  }
+  return seller;
+}
+
 async function reconcile(payment, expectedId) {
   const id = payment.external_reference;
-  if (!uuid.test(id) || (expectedId && expectedId !== id) || payment.currency_id !== 'BRL' || payment.live_mode !== false) {
+  if (!uuid.test(id) || (expectedId && expectedId !== id) || payment.currency_id !== 'BRL') {
     return;
+  }
+  // Checkout Pro may mark payments between test users as live_mode.
+  // Accept those only when the authenticated collector is a test seller.
+  if (payment.live_mode !== false) {
+    const seller = await testSeller();
+    if (String(payment.collector_id) !== String(seller.id)) return;
   }
   return rpc('payment', {
     id,
@@ -81,19 +95,9 @@ export default async function handler(req, res) {
           const payment = await mercadoPago('/v1/payments/' + paymentId, undefined, { allowMissing: true });
           if (payment && String(payment.id) === paymentId) {
             const updated = await reconcile(payment, id);
-            if (!updated) {
-              console.info('Test payment rejected', {
-                matchingReference: payment.external_reference === id,
-                currency: payment.currency_id,
-                testMode: payment.live_mode === false,
-                status: payment.status,
-              });
-            }
             if (updated && !['Pendente', 'Expirada'].includes(updated.status)) {
               return res.json(updated);
             }
-          } else {
-            console.info('Test payment lookup did not return the requested payment');
           }
         }
         const payments = await mercadoPago('/v1/payments/search?external_reference=' + id);
@@ -117,10 +121,7 @@ export default async function handler(req, res) {
     if (!process.env.VERCEL_URL) {
       throw new Error('Missing checkout configuration');
     }
-    const seller = await mercadoPago('/users/me');
-    if (!seller.tags?.includes('test_user')) {
-      throw new Error('Mercado Pago preview credential must belong to a test seller');
-    }
+    await testSeller();
     const order = await rpc('create', entry);
     if (!order.id) return res.status(409).json({ error: 'Inscrições indisponíveis no momento.' });
 
