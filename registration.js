@@ -62,9 +62,11 @@ form.addEventListener('submit', async event => {
   }
 });
 
-async function checkPayment(id) {
+async function checkPayment(id, paymentId) {
   try {
-    const entry = await checkout('?id=' + encodeURIComponent(id));
+    const query = new URLSearchParams({ id });
+    if (paymentId) query.set('payment_id', paymentId);
+    const entry = await checkout('?' + query);
     if (entry.status === 'Confirmada') {
       const start = new Date(entry.startsAt);
       const date = new Intl.DateTimeFormat('pt-BR', { timeZone, dateStyle: 'short' }).format(start);
@@ -93,7 +95,7 @@ async function checkPayment(id) {
     }
     if (entry.status === 'Pendente') {
       showStatus('Aguardando a confirmação do Mercado Pago. Esta página atualiza automaticamente.');
-      setTimeout(() => checkPayment(id), 15000);
+      setTimeout(() => checkPayment(id, paymentId), 15000);
       return;
     }
     if (entry.status === 'Expirada') {
@@ -104,14 +106,21 @@ async function checkPayment(id) {
     showStatus('Situação da inscrição: ' + entry.status + '. Entre em contato com a organização.');
   } catch (error) {
     showStatus(error.message + ' Consultaremos novamente em instantes.', true);
-    setTimeout(() => checkPayment(id), 15000);
+    setTimeout(() => checkPayment(id, paymentId), 15000);
   }
 }
 
-const entryId = new URLSearchParams(location.search).get('inscricao');
+const returnParams = new URLSearchParams(location.search);
+const legacyReturnParams = new URLSearchParams(location.hash.slice(1));
+const entryId = returnParams.get('inscricao');
+const paymentId = [returnParams, legacyReturnParams]
+  .flatMap(params => [params.get('payment_id'), params.get('collection_id')])
+  .find(value => value && /^\d{1,24}$/.test(value));
 loadEvent().catch(error => showStatus(error.message, true)).then(() => {
   if (entryId && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(entryId)) {
     form.hidden = true;
-    checkPayment(entryId);
+    showStatus('Verificando o pagamento com o Mercado Pago…');
+    status.scrollIntoView({ block: 'center' });
+    checkPayment(entryId, paymentId);
   }
 });
