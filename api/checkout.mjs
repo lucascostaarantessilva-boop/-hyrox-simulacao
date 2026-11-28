@@ -21,7 +21,7 @@ function previewToken() {
   return token;
 }
 
-async function mercadoPago(path, body) {
+async function mercadoPago(path, body, { allowMissing = false } = {}) {
   const response = await fetch('https://api.mercadopago.com' + path, {
     method: body ? 'POST' : 'GET',
     headers: {
@@ -30,6 +30,7 @@ async function mercadoPago(path, body) {
     },
     body: body && JSON.stringify(body),
   });
+  if (allowMissing && response.status === 404) return null;
   if (!response.ok) throw new Error('Mercado Pago responded with ' + response.status);
   return response.json();
 }
@@ -39,7 +40,7 @@ async function reconcile(payment, expectedId) {
   if (!uuid.test(id) || (expectedId && expectedId !== id) || payment.currency_id !== 'BRL' || payment.live_mode !== false) {
     return;
   }
-  await rpc('payment', {
+  return rpc('payment', {
     id,
     paymentId: String(payment.id),
     priceCents: Math.round(payment.transaction_amount * 100),
@@ -75,6 +76,16 @@ export default async function handler(req, res) {
       const entry = await rpc('status', { id });
       if (!entry) return res.status(404).json({ error: 'Inscrição não encontrada.' });
       if (['Pendente', 'Expirada'].includes(entry.status)) {
+        const paymentId = req.query.payment_id;
+        if (typeof paymentId === 'string' && /^\d{1,24}$/.test(paymentId)) {
+          const payment = await mercadoPago('/v1/payments/' + paymentId, undefined, { allowMissing: true });
+          if (payment && String(payment.id) === paymentId) {
+            const updated = await reconcile(payment, id);
+            if (updated && !['Pendente', 'Expirada'].includes(updated.status)) {
+              return res.json(updated);
+            }
+          }
+        }
         const payments = await mercadoPago('/v1/payments/search?external_reference=' + id);
         for (const payment of payments.results ?? []) await reconcile(payment, id);
         return res.json(await rpc('status', { id }));
@@ -105,7 +116,7 @@ export default async function handler(req, res) {
 
     try {
       const origin = 'https://' + (process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL);
-      const returnUrl = origin + '/?inscricao=' + order.id + '#inscricao';
+      const returnUrl = origin + '/?inscricao=' + order.id;
       const expiresAt = new Date(Date.now() + 20 * 60_000).toISOString();
       const preference = await mercadoPago('/checkout/preferences', {
         items: [{
