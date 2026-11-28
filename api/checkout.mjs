@@ -13,10 +13,10 @@ async function rpc(op, args = {}) {
   return response.json();
 }
 
-function previewToken() {
+function productionToken() {
   const token = process.env.MP_ACCESS_TOKEN;
-  if (process.env.VERCEL_ENV !== 'preview' || !token || !/^(APP_USR|TEST)-/.test(token)) {
-    throw new Error('Missing Mercado Pago preview credential');
+  if (process.env.VERCEL_ENV !== 'production' || !token?.startsWith('APP_USR-')) {
+    throw new Error('Missing Mercado Pago production credential');
   }
   return token;
 }
@@ -25,7 +25,7 @@ async function mercadoPago(path, body) {
   const response = await fetch('https://api.mercadopago.com' + path, {
     method: body ? 'POST' : 'GET',
     headers: {
-      Authorization: 'Bearer ' + previewToken(),
+      Authorization: 'Bearer ' + productionToken(),
       'Content-Type': 'application/json',
     },
     body: body && JSON.stringify(body),
@@ -36,7 +36,7 @@ async function mercadoPago(path, body) {
 
 async function reconcile(payment, expectedId) {
   const id = payment.external_reference;
-  if (!uuid.test(id) || (expectedId && expectedId !== id) || payment.currency_id !== 'BRL') {
+  if (!uuid.test(id) || (expectedId && expectedId !== id) || payment.currency_id !== 'BRL' || payment.live_mode !== true) {
     return;
   }
   await rpc('payment', {
@@ -67,6 +67,9 @@ function parseEntry(body = {}) {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   try {
+    if (process.env.VERCEL_ENV !== 'production') {
+      return res.status(503).json({ error: 'As inscrições funcionam no site oficial do simulado.' });
+    }
     if (req.method === 'GET' && !req.query.id) {
       return res.json(await rpc('summary'));
     }
@@ -92,15 +95,12 @@ export default async function handler(req, res) {
 
     const entry = parseEntry(req.body);
     if (!entry) return res.status(400).json({ error: 'Confira os nomes, WhatsApps e categoria.' });
-    previewToken();
-    if (!process.env.VERCEL_URL) {
-      throw new Error('Missing checkout configuration');
-    }
+    productionToken();
     const order = await rpc('create', entry);
     if (!order.id) return res.status(409).json({ error: 'Inscrições indisponíveis no momento.' });
 
     try {
-      const origin = 'https://' + process.env.VERCEL_URL;
+      const origin = 'https://hyrox-simulacao.vercel.app';
       const returnUrl = origin + '/?inscricao=' + order.id + '#inscricao';
       const expiresAt = new Date(Date.now() + 20 * 60_000).toISOString();
       const preference = await mercadoPago('/checkout/preferences', {
@@ -123,7 +123,7 @@ export default async function handler(req, res) {
         expiration_date_to: expiresAt,
         date_of_expiration: expiresAt,
       });
-      const url = preference.sandbox_init_point;
+      const url = preference.init_point;
       if (!url) throw new Error('Missing Mercado Pago checkout URL');
       return res.json({ url });
     } catch (error) {
