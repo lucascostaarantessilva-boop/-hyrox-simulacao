@@ -42,14 +42,14 @@ button{border:0;border-radius:11px;padding:11px 14px;font-weight:900;cursor:poin
 <div class="stats">
 <div class="stat"><b id="countAll">0</b><span>Inscrições / 90</span></div>
 <div class="stat"><b id="countOpen">0</b><span>Open</span></div>
-<div class="stat"><b id="countPerf">0</b><span>Performance</span></div>
+<div class="stat"><b id="countPerf">0</b><span>Pro</span></div>
 <div class="stat"><b id="countFree">90</b><span>Vagas restantes</span></div>
 </div>
 
 <div class="card">
 <div class="toolbar">
 <div><label>Buscar</label><input id="searchBox" placeholder="Dupla, atleta ou WhatsApp"></div>
-<div><label>Categoria</label><select id="categoryFilter"><option value="">Todas</option><option>Open</option><option>Performance</option></select></div>
+<div><label>Categoria</label><select id="categoryFilter"><option value="">Todas</option><option>Open</option><option value="Performance">Pro</option></select></div>
 <div><label>Status</label><select id="statusFilter"><option value="">Todos</option><option>Pendente</option><option>Confirmada</option><option>Expirada</option><option>Revisar</option><option>Estornada</option></select></div>
 <div class="actions"><button id="csvBtn" class="secondary">EXPORTAR CSV</button></div>
 </div>
@@ -133,11 +133,12 @@ function render(){
     [row.team_name,row.athlete1,row.whatsapp1,row.athlete2,row.whatsapp2].join(' ').toLowerCase().includes(query)
   ).map(row => '<tr>' + [
     registrations.indexOf(row) + 1, row.team_name, row.athlete1, row.whatsapp1, row.athlete2,
-    row.whatsapp2, row.category, row.heat, row.start_time, row.status
+    row.whatsapp2, categoryName(row.category), row.heat, row.start_time, row.status
   ].map(value => '<td>' + esc(value ?? '—') + '</td>').join('') + '</tr>').join('');
 }
+function categoryName(category){return category === 'Performance' ? 'Pro' : category}
 function csvCell(v){const s=String(v??'');return'"'+s.replaceAll('"','""')+'"'}
-function exportCSV(){const header=['Nº','Data','Dupla','Atleta 1','WhatsApp 1','Atleta 2','WhatsApp 2','Categoria','Bateria','Largada','Status'];const rows=registrations.map((r,i)=>[i+1,new Date(r.created_at).toLocaleString('pt-BR'),r.team_name,r.athlete1,r.whatsapp1,r.athlete2,r.whatsapp2,r.category,r.heat??'',r.start_time??'',r.status]);const csv='﻿'+[header,...rows].map(row=>row.map(csvCell).join(';')).join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='hyrox-inscricoes.csv';a.click();URL.revokeObjectURL(a.href)}
+function exportCSV(){const header=['Nº','Data','Dupla','Atleta 1','WhatsApp 1','Atleta 2','WhatsApp 2','Categoria','Bateria','Largada','Status'];const rows=registrations.map((r,i)=>[i+1,new Date(r.created_at).toLocaleString('pt-BR'),r.team_name,r.athlete1,r.whatsapp1,r.athlete2,r.whatsapp2,categoryName(r.category),r.heat??'',r.start_time??'',r.status]);const csv='﻿'+[header,...rows].map(row=>row.map(csvCell).join(';')).join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='hyrox-inscricoes.csv';a.click();URL.revokeObjectURL(a.href)}
 
 sb.auth.onAuthStateChange(()=>setTimeout(init,0));init();
 </script>
