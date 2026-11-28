@@ -81,9 +81,19 @@ export default async function handler(req, res) {
           const payment = await mercadoPago('/v1/payments/' + paymentId, undefined, { allowMissing: true });
           if (payment && String(payment.id) === paymentId) {
             const updated = await reconcile(payment, id);
+            if (!updated) {
+              console.info('Test payment rejected', {
+                matchingReference: payment.external_reference === id,
+                currency: payment.currency_id,
+                testMode: payment.live_mode === false,
+                status: payment.status,
+              });
+            }
             if (updated && !['Pendente', 'Expirada'].includes(updated.status)) {
               return res.json(updated);
             }
+          } else {
+            console.info('Test payment lookup did not return the requested payment');
           }
         }
         const payments = await mercadoPago('/v1/payments/search?external_reference=' + id);
