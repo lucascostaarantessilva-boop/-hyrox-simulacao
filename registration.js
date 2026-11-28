@@ -66,10 +66,29 @@ async function checkPayment(id) {
   try {
     const entry = await checkout('?id=' + encodeURIComponent(id));
     if (entry.status === 'Confirmada') {
-      const time = new Intl.DateTimeFormat('pt-BR', {
-        timeZone, dateStyle: 'short', timeStyle: 'short'
-      }).format(new Date(entry.startsAt));
-      showStatus('Inscrição confirmada. Bateria ' + entry.heat + ' • ' + time);
+      const start = new Date(entry.startsAt);
+      const date = new Intl.DateTimeFormat('pt-BR', { timeZone, dateStyle: 'short' }).format(start);
+      const time = new Intl.DateTimeFormat('pt-BR', { timeZone, timeStyle: 'short' }).format(start);
+      showStatus('Pagamento aprovado! Inscrição confirmada.');
+      const title = document.createElement('strong');
+      title.textContent = status.textContent;
+
+      const schedule = document.createElement('p');
+      schedule.textContent = 'Bateria ' + entry.heat + ' • ' + date + ' às ' + time;
+
+      const reminder = document.createElement('p');
+      reminder.textContent = 'Importante: salve o número da bateria, a data e o horário da sua largada.';
+
+      const contact = document.createElement('p');
+      const whatsapp = document.createElement('a');
+      whatsapp.href = 'https://wa.me/5564999042687';
+      whatsapp.textContent = '(64) 99904-2687';
+      whatsapp.style.color = 'inherit';
+      whatsapp.style.textDecoration = 'underline';
+      contact.append('Dúvidas? Fale pelo WhatsApp ', whatsapp, '.');
+
+      status.replaceChildren(title, schedule, reminder, contact);
+      status.scrollIntoView({ block: 'center' });
       return;
     }
     if (entry.status === 'Pendente') {
